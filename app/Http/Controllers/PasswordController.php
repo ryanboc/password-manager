@@ -2,9 +2,8 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
 use App\Models\Password;
-use Illuminate\Support\Facades\Auth;
+use Illuminate\Http\Request;
 
 class PasswordController extends Controller
 {
@@ -13,7 +12,8 @@ class PasswordController extends Controller
      */
     public function index()
     {
-        $passwords = Password::where('user_id', Auth::id())->get();
+        $passwords = Password::ownedBy(auth()->id())->latest()->get(['id', 'site_name', 'username']);
+
         return view('passwords.index', compact('passwords'));
     }
 
@@ -31,28 +31,18 @@ class PasswordController extends Controller
     public function store(Request $request)
     {
         $request->validate([
-            'site_name' => 'required|string|max:255',
-            'username' => 'required|string|max:255',
-            'password' => 'required|string|min:6'
+            'site_name' => ['required', 'string', 'max:255'],
+            'username' => ['required', 'string', 'max:255'],
+            'password' => ['required', 'string', 'min:8', 'max:4096'],
         ]);
 
-        Password::create([
-            'site_name' => $request->site_name,
-            'username' => $request->username,
-            'password' => $request->password, // Will be encrypted automatically
-            'user_id' => Auth::id()
+        $request->user()->passwords()->create([
+            'site_name' => $request->string('site_name')->toString(),
+            'username' => $request->string('username')->toString(),
+            'password' => $request->string('password')->toString(),
         ]);
 
         return redirect()->route('passwords.index')->with('success', 'Password saved securely.');
-    }
-
-    /**
-     * Display the specified resource.
-     */
-    public function show(string $id)
-    {
-        $password = Password::where('id', $id)->where('user_id', Auth::id())->firstOrFail();
-        return view('passwords.show', compact('password'));
     }
 
     /**
@@ -60,7 +50,8 @@ class PasswordController extends Controller
      */
     public function edit(string $id)
     {
-        $password = Password::where('id', $id)->where('user_id', Auth::id())->firstOrFail();
+        $password = $this->ownedPassword($id);
+
         return view('passwords.edit', compact('password'));
     }
 
@@ -70,17 +61,17 @@ class PasswordController extends Controller
     public function update(Request $request, string $id)
     {
         $request->validate([
-            'site_name' => 'required|string|max:255',
-            'username' => 'required|string|max:255',
-            'password' => 'required|string|min:6'
+            'site_name' => ['required', 'string', 'max:255'],
+            'username' => ['required', 'string', 'max:255'],
+            'password' => ['nullable', 'string', 'min:8', 'max:4096'],
         ]);
 
-        $password = Password::where('id', $id)->where('user_id', Auth::id())->firstOrFail();
-        $password->update([
-            'site_name' => $request->site_name,
-            'username' => $request->username,
-            'password' => $request->password
-        ]);
+        $password = $this->ownedPassword($id);
+        $attributes = $request->safe()->only(['site_name', 'username']);
+        if ($request->filled('password')) {
+            $attributes['password'] = $request->string('password')->toString();
+        }
+        $password->update($attributes);
 
         return redirect()->route('passwords.index')->with('success', 'Password updated successfully.');
     }
@@ -90,22 +81,24 @@ class PasswordController extends Controller
      */
     public function destroy(string $id)
     {
-        $password = Password::where('id', $id)->where('user_id', Auth::id())->firstOrFail();
+        $password = $this->ownedPassword($id);
         $password->delete();
 
         return redirect()->route('passwords.index')->with('success', 'Password deleted successfully.');
     }
 
-    public function reveal(Request $request, $id)
+    public function reveal(Request $request, string $id)
     {
-        // Find the password entry belonging to the logged-in user
-        $passwordEntry = Password::where('id', $id)
-                            ->where('user_id', auth()->id())
-                            ->firstOrFail();
+        $passwordEntry = $this->ownedPassword($id);
 
-        // Return the plain text password as JSON
         return response()->json([
-            'password' => $passwordEntry->password
-        ]);
+            'password' => $passwordEntry->password,
+        ])->header('Cache-Control', 'no-store, private')
+            ->header('Referrer-Policy', 'no-referrer');
+    }
+
+    private function ownedPassword(string $id): Password
+    {
+        return Password::ownedBy(auth()->id())->findOrFail($id);
     }
 }

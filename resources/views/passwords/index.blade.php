@@ -7,7 +7,7 @@
         <a href="{{ route('passwords.create') }}" class="btn btn-primary">Add New</a>
     </div>
 
-    <table id="passwordTable" class="table table-striped table-bordered" style="width:100%">
+    <table class="table table-striped table-bordered">
         <thead>
             <tr>
                 <th>Site Name</th>
@@ -24,13 +24,13 @@
                 <td>{{ $password->username }}</td>
                 <td>
                     <span class="password-mask fw-bold">••••••••</span>
-                    <button class="btn btn-outline-secondary btn-sm ms-2 reveal-btn" 
-                            onclick="togglePassword(this, {{ $password->id }})">
+                    <button class="btn btn-outline-secondary btn-sm ms-2 reveal-btn"
+                            data-reveal-url="{{ route('passwords.reveal', $password->id) }}">
                         Show
                     </button>
                 </td>
                 <td>
-                    <button class="btn btn-sm btn-primary w-100" onclick="copyPassword(this, {{ $password->id }})">
+                    <button class="btn btn-sm btn-primary w-100 copy-btn" data-reveal-url="{{ route('passwords.reveal', $password->id) }}">
                         Copy
                     </button>
                 </td>
@@ -49,102 +49,5 @@
     </table>
 </div>
 
-<link rel="stylesheet" href="https://cdn.datatables.net/1.13.6/css/dataTables.bootstrap5.min.css">
-<script src="https://code.jquery.com/jquery-3.7.0.js"></script>
-<script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
-<script src="https://cdn.datatables.net/1.13.6/js/dataTables.bootstrap5.min.js"></script>
-
-<script>
-    $(document).ready(function() {
-        // 1. Initialize the DataTable
-        $('#passwordTable').DataTable({
-            "order": [[ 0, "asc" ]], // Default sort by Site Name (Column 0)
-            "pageLength": 10,        // Show 10 rows per page
-            "columnDefs": [
-                // Disable Sorting and Searching on Password (col 2), Copy (col 3), and Actions (col 4)
-                { "orderable": false, "targets": [2, 3, 4] },
-                { "searchable": false, "targets": [2, 3, 4] }
-            ],
-            "language": {
-                "search": "Filter Records:" // Custom label
-            }
-        });
-    });
-
-    // 2. The Password Reveal Function (AJAX)
-    // This stays outside document.ready so the inline onclick="" can find it
-    function togglePassword(btn, id) {
-        let span = btn.previousElementSibling;
-        
-        // If currently showing text, switch back to mask
-        if (btn.innerText === "Hide") {
-            span.innerText = "••••••••";
-            btn.innerText = "Show";
-            btn.classList.remove('btn-secondary');
-            btn.classList.add('btn-outline-secondary');
-            return;
-        }
-
-        // Fetch Logic
-        btn.innerText = "...";
-        
-        fetch(`/passwords/${id}/reveal`)
-            .then(res => res.json())
-            .then(data => {
-                span.innerText = data.password;
-                btn.innerText = "Hide";
-                btn.classList.remove('btn-outline-secondary');
-                btn.classList.add('btn-secondary');
-            })
-            .catch(err => {
-                console.error(err);
-                btn.innerText = "Err";
-            });
-    }
-
-    function copyPassword(btn, id) {
-
-        const originalText = btn.innerHTML;
-        
-        // 1. Visual feedback that it's working
-        btn.innerText = "...";
-
-        // 2. Fetch the actual password from your server
-        fetch(`/passwords/${id}/reveal`)
-            .then(res => res.json())
-            .then(data => {
-                // 3. Use the Clipboard API to save the password
-                navigator.clipboard.writeText(data.password).then(() => {
-                    // 4. Success feedback
-                    btn.innerText = "Copied!";
-                    btn.classList.replace('btn-outline-primary', 'btn-success');
-                    
-                    // Reset button after 2 seconds
-                    setTimeout(() => {
-                        btn.innerHTML = originalText;
-                        btn.classList.replace('btn-success', 'btn-outline-primary');
-                    }, 2000);
-                });
-            })
-            .catch(err => {
-                console.error(err);
-                btn.innerText = "Error";
-                btn.classList.replace('btn-outline-primary', 'btn-danger');
-            });
-    }
-
-    function performCopy(text, btn, originalText) {
-        navigator.clipboard.writeText(text).then(() => {
-            btn.innerText = "Copied!";
-            btn.classList.replace('btn-outline-primary', 'btn-success');
-            
-            // Reset button after 2 seconds
-            setTimeout(() => {
-                btn.innerHTML = originalText;
-                btn.classList.replace('btn-success', 'btn-outline-primary');
-            }, 2000);
-        });
-    }
-
-</script>
+@vite('resources/js/vault.js')
 @endsection

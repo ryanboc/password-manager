@@ -2,9 +2,8 @@
 
 namespace App\Providers;
 
-use Laravel\Fortify\Fortify;
-use App\Actions\Fortify\TwoFactorAuthenticates;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Validation\Rules\Password;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -21,11 +20,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        Fortify::authenticateThrough(function (Request $request) {
-            return array_filter([
-                config('fortify.limiters.login') ? null : AttemptsAuthentication::class,
-                TwoFactorAuthenticates::class,
-            ]);
-        });
+        Password::defaults(fn () => Password::min(12)
+            ->mixedCase()
+            ->numbers()
+            ->symbols());
     }
 }

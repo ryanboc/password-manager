@@ -1,56 +1,39 @@
 <?php
 
-use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\PasswordController;
+use App\Http\Controllers\TwoFactorAuthenticationController;
+use App\Http\Controllers\TwoFactorChallengeController;
+use App\Http\Middleware\EnsureTwoFactorIsVerified;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Route;
 
-Route::get('/', function () {
-    return redirect('/login');
+Route::redirect('/', '/login');
+
+Auth::routes(['verify' => true]);
+
+// 2FA enrollment is the only account-security page reachable before 2FA is active.
+Route::middleware(['auth', 'verified', 'password.confirm'])->group(function () {
+    Route::get('/two-factor-authentication', [TwoFactorAuthenticationController::class, 'index'])->name('two-factor.settings');
+    Route::post('/two-factor-authentication', [TwoFactorAuthenticationController::class, 'store'])->name('vault-two-factor.enable');
+    Route::post('/two-factor-authentication/confirm', [TwoFactorAuthenticationController::class, 'confirm'])
+        ->middleware('throttle:5,1')
+        ->name('vault-two-factor.confirm');
+    Route::delete('/two-factor-authentication', [TwoFactorAuthenticationController::class, 'destroy'])->name('vault-two-factor.disable');
 });
 
-Auth::routes();
+Route::middleware(['auth', 'verified', EnsureTwoFactorIsVerified::class])->group(function () {
+    Route::view('/home', 'home')->name('home');
 
-Route::middleware(['auth'])->group(function () {
-    Route::get('/home', function () {
-        if (!session('2fa_passed') && auth()->user()->two_factor_secret) {
-            return redirect('/two-factor-challenge');
-        }
-        return view('home');
-    })->name('home');
-
-    Route::get('/two-factor-challenge', function () {
-        return view('auth.two-factor-challenge');
-    })->name('two-factor.challenge');
-
-    Route::post('/two-factor-challenge', function (Illuminate\Http\Request $request) {
-        $user = auth()->user();
-        $google2fa = new \PragmaRX\Google2FA\Google2FA();
-
-        if (!$google2fa->verifyKey(decrypt($user->two_factor_secret), $request->code)) {
-            return back()->withErrors(['code' => 'Invalid authentication code.']);
-        }
-
-        session(['2fa_passed' => true]);
-        return redirect('/home');
+    // A recent master-password confirmation is required before vault data is read or changed.
+    Route::middleware('password.confirm')->group(function () {
+        Route::resource('passwords', PasswordController::class)->except('show');
+        Route::post('/passwords/{password}/reveal', [PasswordController::class, 'reveal'])
+            ->middleware('throttle:10,1')
+            ->name('passwords.reveal');
     });
-
-    Route::resource('passwords', PasswordController::class);
-
-    Route::post('/user/two-factor-authentication', function (Request $request) {
-        auth()->user()->enableTwoFactorAuthentication();
-        return back()->with('success', '2FA Enabled!');
-    });
-
-    Route::delete('/user/two-factor-authentication', function (Request $request) {
-        auth()->user()->disableTwoFactorAuthentication();
-        return back()->with('success', '2FA Disabled!');
-    });
-
-    Route::get('/passwords/{id}/reveal', [App\Http\Controllers\PasswordController::class, 'reveal'])->name('passwords.reveal');
 });
 
-
-
-
-
+Route::middleware(['auth', 'verified', 'throttle:5,1'])->group(function () {
+    Route::get('/two-factor-challenge', [TwoFactorChallengeController::class, 'create'])->name('two-factor.challenge');
+    Route::post('/two-factor-challenge', [TwoFactorChallengeController::class, 'store'])->name('two-factor.store');
+});

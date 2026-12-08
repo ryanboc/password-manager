@@ -60,16 +60,16 @@ class PasswordController extends Controller
      */
     public function update(Request $request, string $id)
     {
-        $request->validate([
+        $validated = $request->validate([
             'site_name' => ['required', 'string', 'max:255'],
             'username' => ['required', 'string', 'max:255'],
             'password' => ['nullable', 'string', 'min:8', 'max:4096'],
         ]);
 
         $password = $this->ownedPassword($id);
-        $attributes = $request->safe()->only(['site_name', 'username']);
-        if ($request->filled('password')) {
-            $attributes['password'] = $request->string('password')->toString();
+        $attributes = ['site_name' => $validated['site_name'], 'username' => $validated['username']];
+        if (filled($validated['password'] ?? null)) {
+            $attributes['password'] = $validated['password'];
         }
         $password->update($attributes);
 

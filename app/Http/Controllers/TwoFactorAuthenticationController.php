@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\TotpVerifier;
 use Illuminate\Http\Request;
 use Laravel\Fortify\RecoveryCode;
 use PragmaRX\Google2FA\Google2FA;
@@ -31,14 +32,15 @@ class TwoFactorAuthenticationController extends Controller
         return redirect()->route('two-factor.settings');
     }
 
-    public function confirm(Request $request, Google2FA $google2fa)
+    public function confirm(Request $request, TotpVerifier $totp)
     {
         $request->validate(['code' => ['required', 'string', 'regex:/^[0-9]{6,8}$/']]);
         $user = $request->user();
 
         abort_if(is_null($user->two_factor_secret), 404);
+        abort_if($user->hasEnabledTwoFactorAuthentication(), 409);
 
-        if (! $google2fa->verifyKey(decrypt($user->two_factor_secret), $request->string('code')->toString())) {
+        if (! $totp->verify($user, $request->string('code')->toString())) {
             return back()->withErrors(['code' => 'Invalid authentication code.']);
         }
 
@@ -54,8 +56,15 @@ class TwoFactorAuthenticationController extends Controller
             ->with('recovery_codes', $user->recoveryCodes());
     }
 
-    public function destroy(Request $request)
+    public function destroy(Request $request, TotpVerifier $totp)
     {
+        $request->validate(['code' => ['required', 'string', 'regex:/^[0-9]{6,8}$/']]);
+
+        // Disabling the second factor must itself prove possession of the second factor.
+        if (! $totp->verify($request->user(), $request->string('code')->toString())) {
+            return back()->withErrors(['disable_code' => 'Invalid authentication code.']);
+        }
+
         $request->user()->forceFill([
             'two_factor_secret' => null,
             'two_factor_recovery_codes' => null,

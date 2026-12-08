@@ -40,6 +40,13 @@ class RegisterController extends Controller
     {
         $this->middleware('guest');
         $this->middleware('throttle:5,1')->only('register');
+
+        // This is a single-owner vault: once the first account exists, nobody else may sign up.
+        $this->middleware(function ($request, $next) {
+            abort_unless(config('auth.registration_enabled') || ! User::query()->exists(), 404);
+
+            return $next($request);
+        });
     }
 
     /**

@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\TotpVerifier;
 use Illuminate\Http\Request;
-use PragmaRX\Google2FA\Google2FA;
 
 class TwoFactorChallengeController extends Controller
 {
@@ -16,14 +16,14 @@ class TwoFactorChallengeController extends Controller
         return view('auth.two-factor-challenge');
     }
 
-    public function store(Request $request, Google2FA $google2fa)
+    public function store(Request $request, TotpVerifier $totp)
     {
         $request->validate(['code' => ['required', 'string', 'regex:/^[0-9]{6,8}$/']]);
         $user = $request->user();
 
         abort_unless($user->hasEnabledTwoFactorAuthentication(), 403);
 
-        if (! $google2fa->verifyKey(decrypt($user->two_factor_secret), $request->string('code')->toString())) {
+        if (! $totp->verify($user, $request->string('code')->toString())) {
             return back()->withErrors(['code' => 'Invalid authentication code.']);
         }
 

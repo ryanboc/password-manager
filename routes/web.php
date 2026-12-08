@@ -12,13 +12,16 @@ Route::redirect('/', '/login');
 Auth::routes(['verify' => true]);
 
 // 2FA enrollment is the only account-security page reachable before 2FA is active.
-Route::middleware(['auth', 'verified', 'password.confirm'])->group(function () {
+// Once 2FA is active, these pages also require a verified 2FA session (see EnsureTwoFactorIsVerified).
+Route::middleware(['auth', 'verified', EnsureTwoFactorIsVerified::class, 'password.confirm'])->group(function () {
     Route::get('/two-factor-authentication', [TwoFactorAuthenticationController::class, 'index'])->name('two-factor.settings');
     Route::post('/two-factor-authentication', [TwoFactorAuthenticationController::class, 'store'])->name('vault-two-factor.enable');
     Route::post('/two-factor-authentication/confirm', [TwoFactorAuthenticationController::class, 'confirm'])
         ->middleware('throttle:5,1')
         ->name('vault-two-factor.confirm');
-    Route::delete('/two-factor-authentication', [TwoFactorAuthenticationController::class, 'destroy'])->name('vault-two-factor.disable');
+    Route::delete('/two-factor-authentication', [TwoFactorAuthenticationController::class, 'destroy'])
+        ->middleware('throttle:5,1')
+        ->name('vault-two-factor.disable');
 });
 
 Route::middleware(['auth', 'verified', EnsureTwoFactorIsVerified::class])->group(function () {

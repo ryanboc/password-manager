@@ -37,7 +37,7 @@
                 <td>
                     <div class="btn-group w-100" role="group">
                         <a href="{{ route('passwords.edit', $password->id) }}" class="btn btn-warning btn-sm">Edit</a>
-                        <form action="{{ route('passwords.destroy', $password->id) }}" method="POST" class="d-inline" onsubmit="return confirm('Are you sure?');">
+                        <form action="{{ route('passwords.destroy', $password->id) }}" method="POST" class="d-inline delete-form">
                             @csrf @method('DELETE')
                             <button type="submit" class="btn btn-danger btn-sm">Del</button>
                         </form>

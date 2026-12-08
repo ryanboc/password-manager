@@ -39,6 +39,14 @@ class LoginController extends Controller
         $this->middleware('auth')->only('logout');
     }
 
+    /**
+     * Never issue a long-lived "remember me" cookie for the vault.
+     */
+    protected function attemptLogin(Request $request)
+    {
+        return $this->guard()->attempt($this->credentials($request), false);
+    }
+
     protected function authenticated(Request $request, $user)
     {
         $request->session()->forget(['two_factor_verified_at', 'two_factor_verified_user_id']);

@@ -89,3 +89,27 @@ document.addEventListener('visibilitychange', () => {
         document.querySelectorAll('.reveal-btn').forEach(hide);
     }
 });
+
+// Filter the saved-passwords table by site name or username as the user types.
+const searchInput = document.getElementById('password-search');
+
+if (searchInput) {
+    const rows = document.querySelectorAll('#passwords-table .password-row');
+    const noResultsRow = document.getElementById('no-results-row');
+
+    searchInput.addEventListener('input', () => {
+        const query = searchInput.value.trim().toLowerCase();
+        let visible = 0;
+
+        rows.forEach((row) => {
+            const siteName = row.cells[0].textContent.toLowerCase();
+            const username = row.cells[1].textContent.toLowerCase();
+            const matches = query === '' || siteName.includes(query) || username.includes(query);
+
+            row.classList.toggle('d-none', !matches);
+            if (matches) visible++;
+        });
+
+        noResultsRow.classList.toggle('d-none', visible > 0 || rows.length === 0);
+    });
+}

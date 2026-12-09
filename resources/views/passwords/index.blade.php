@@ -7,7 +7,13 @@
         <a href="{{ route('passwords.create') }}" class="btn btn-primary">Add New</a>
     </div>
 
-    <table class="table table-striped table-bordered">
+    <div class="mb-3">
+        <label for="password-search" class="visually-hidden">Search saved passwords</label>
+        <input type="search" id="password-search" class="form-control"
+               placeholder="Search by site name or username..." autocomplete="off">
+    </div>
+
+    <table class="table table-striped table-bordered" id="passwords-table">
         <thead>
             <tr>
                 <th>Site Name</th>
@@ -19,7 +25,7 @@
         </thead>
         <tbody>
             @foreach($passwords as $password)
-            <tr>
+            <tr class="password-row">
                 <td>{{ $password->site_name }}</td>
                 <td>{{ $password->username }}</td>
                 <td>
@@ -45,6 +51,9 @@
                 </td>
             </tr>
             @endforeach
+            <tr id="no-results-row" class="d-none">
+                <td colspan="5" class="text-center text-muted">No passwords match your search.</td>
+            </tr>
         </tbody>
     </table>
 </div>
